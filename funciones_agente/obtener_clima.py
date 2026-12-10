@@ -1,32 +1,41 @@
-# Módulo encargado de la integración con servicios meteorológicos externos
+
 import requests
+import re
+from urllib.parse import quote
+
 
 def obtener_clima(driver, user_input):
     """
-    Obtiene la temperatura actual de una ciudad utilizando el servicio wttr.in.
-    
-    Argumentos:
-        driver: Instancia de Selenium WebDriver (no se usa en esta implementación, pero se mantiene por compatibilidad).
-        user_input: El texto ingresado por el usuario o ya procesado.
-    
-    Retorna:
-        Una cadena con la temperatura o un mensaje de error.
+    Obtiene la temperatura actual de una ciudad.
     """
-    # Intentamos extraer el nombre de la ciudad eliminando palabras clave comunes
-    # Esto ayuda si se le pasa el input completo sin procesar previamente
-    city = user_input.lower().replace("clima", "").replace("temperatura", "").replace("en", "").replace("de", "").strip()
-    
+
+    city = re.sub(
+        r"^.*?(?:temperatura|clima|tiempo)\s*(?:actual\s+)?(?:(?:en|de)\s+)?",
+        "",
+        user_input,
+        flags=re.IGNORECASE
+    )
+
+    city = city.strip(" ¿?¡!.")
+
+    if not city:
+        return "Por favor, indica el nombre de una ciudad."
+
     try:
-        # Realizamos una petición GET al servicio wttr.in
-        # Usamos el parámetro format=%t para recibir únicamente la temperatura (ej. +25°C)
-        response = requests.get(f"https://wttr.in/{city}?format=%t", timeout=10)
-        
-        # Si la respuesta es exitosa (200), devolvemos el texto
+        response = requests.get(
+            f"https://wttr.in/{quote(city)}",
+            params={"format": "%t"},
+            timeout=10
+        )
+
         if response.status_code == 200:
-            return response.text.strip()
-        else:
-            return "No se pudo obtener el clima para esa ubicación (Código de error)."
-            
-    except Exception as e:
-        # Manejo de excepciones en caso de fallo en la conexión o timeout
-        return f"Error de red al obtener el clima: {e}"
+            temperatura = response.text.strip()
+
+            if re.fullmatch(r"[+-]?\d+°C", temperatura):
+                temperatura = temperatura.lstrip("+")
+                return f"La temperatura actual en {city.title()} es de {temperatura}."
+
+        return "No se pudo obtener la temperatura de esa ciudad."
+
+    except requests.RequestException:
+        return "Error de conexión al consultar el clima."

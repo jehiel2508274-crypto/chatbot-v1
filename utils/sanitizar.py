@@ -1,33 +1,59 @@
-# Utilidades para el pre-procesamiento y limpieza de texto
+
+import re
+import unicodedata
+
+
 def sanitizar(name):
     """
-    Limpia y normaliza el input del usuario eliminando artículos, preposiciones y palabras clave 
-    que no forman parte del nombre del sujeto de búsqueda (ej. el nombre de una empresa).
-    
-    Argumentos:
-        name (str): Cadena de texto a sanitizar.
-        
-    Retorna:
-        str: El nombre del sujeto extraído y limpio.
+    Limpia el texto del usuario para identificar
+    correctamente el nombre de la empresa.
     """
-    # Lista de prefijos que queremos omitir para aislar el nombre real (ej. "precio de apple" -> "apple")
-    prefixes = [
-        'la ', 'el ', 'de ', 'acción ', 'accion ', 
-        'precio de ', 'precio ', 'stock de ', 'stock ',
-        'valor de ', 'valor '
-    ]
-    
-    # Convertir a minúsculas y quitar espacios en los extremos
+
+    # Convertir a minúsculas y eliminar acentos
     name = name.lower().strip()
-    
+    name = unicodedata.normalize("NFD", name)
+    name = "".join(
+        c for c in name
+        if unicodedata.category(c) != "Mn"
+    )
+
+    # Eliminar signos de interrogación
+    name = name.strip("¿?¡! ")
+
+    # Palabras y expresiones que debemos eliminar
+    prefixes = [
+        "cual es ",
+        "cuanto cuesta ",
+        "cuanto vale ",
+        "dime ",
+        "quiero saber ",
+        "precio ",
+        "valor ",
+        "stock ",
+        "accion ",
+        "acciones ",
+        "actual ",
+        "de ",
+        "del ",
+        "la ",
+        "el ",
+        "una ",
+        "un ",
+        "las ",
+        "los "
+    ]
+
     changed = True
-    # Bucle para eliminar prefijos de forma iterativa 
-    # Esto permite manejar casos como "la accion de apple" eliminando primero "la accion de " y luego el espacio sobrante.
+
     while changed:
         changed = False
-        for p in prefixes:
-            if name.startswith(p):
-                name = name[len(p):].strip()
+
+        for prefix in prefixes:
+            if name.startswith(prefix):
+                name = name[len(prefix):].strip()
                 changed = True
-                
-    return name
+
+    # Eliminar espacios innecesarios
+    name = re.sub(r"\s+", " ", name)
+
+    return name.strip("¿?¡! ")
